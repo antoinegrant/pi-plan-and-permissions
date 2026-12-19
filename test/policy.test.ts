@@ -37,7 +37,7 @@ describe("acceptEdits mode", () => {
 
 describe("protected paths (.git/, .pi/)", () => {
   it("edits ask even in acceptEdits mode or with an allow rule", () => {
-    for (const p of [".pi/permissions.json", ".git/hooks/pre-commit", "sub/.git/config", "/home/me/.pi/agent/permissions.json"]) {
+    for (const p of [".pi/permissions.json", ".git/hooks/pre-commit", "sub/.git/config", "/nonexistent-home/me/.pi/agent/permissions.json"]) {
       expect(run(tool("write", { path: p }), "acceptEdits")).toBe("ask");
       expect(run(tool("edit", { path: p }), "default", { allow: ["Edit"] })).toBe("ask");
     }

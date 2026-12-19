@@ -115,10 +115,10 @@ describe("ruleForCall", () => {
   it("a saved file rule covers only that file, not every file on disk", () => {
     const rule = ruleForCall(tool("write", { path: "a" }));
     expect(listMatches([rule], tool("write", { path: "a" }), "all")).toBe(true);
-    expect(listMatches([rule], tool("write", { path: "/home/me/.zshrc" }), "all")).toBe(false);
+    expect(listMatches([rule], tool("write", { path: "/nonexistent-home/me/.zshrc" }), "all")).toBe(false);
     expect(listMatches([rule], tool("write", { path: "/elsewhere/a" }), "all")).toBe(false);
     const read = ruleForCall(tool("read", { path: "src/b.ts" }));
-    expect(listMatches([read], tool("read", { path: "/home/me/.ssh/id_ed25519" }), "all")).toBe(false);
+    expect(listMatches([read], tool("read", { path: "/nonexistent-home/me/.ssh/id_ed25519" }), "all")).toBe(false);
   });
 
   it("builds the rule saved by 'always allow'", () => {

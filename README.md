@@ -124,6 +124,7 @@ Details worth knowing:
 - Compound commands (`a && b | c`, `;`, `&`) are split. An **allow** rule applies only if **every** part matches. A **deny** or **ask** rule fires if **any** part matches.
 - Commands containing `$(…)`, backticks, `<(…)` or `>(…)` are never auto-allowed, and deny/ask rules also check the commands inside them.
 - An allow rule doesn't cover a part that redirects into a file (`git diff > out.patch`) unless the rule itself contains `>`. Harmless redirections like `2>&1` and `2>/dev/null` don't count.
+- File checks resolve symlinks. A path counts as inside the project only if it's inside both as written and where it really points. Deny and ask rules match either. Allow rules, and the paths saved by "always allow", use the real location. So a link that a repo ships can't lead outside the project, into `.git/`, or around a deny rule.
 - Edits to files inside any `.git/` or `.pi/` folder always ask, even in `acceptEdits` or with an allow rule (bypass still allows them; deny still blocks them).
 - A project's `.pi/permissions.json` comes with the repository, so until Pi trusts the project only its `deny` and `ask` rules apply. Its `allow`, `defaultMode` and `plansDir` are ignored.
 - Deny rules are enforced in every mode, including `bypassPermissions` and `plan`.

@@ -10,6 +10,7 @@ Security fixes:
 - Edits inside `.git/` and `.pi/` always ask, so `acceptEdits` can't rewrite git hooks or this extension's own rules.
 - A project's `.pi/permissions.json` only adds `deny` and `ask` rules unless Pi trusts the project (`ctx.isProjectTrusted()`); its `allow`, `defaultMode` and `plansDir` are ignored otherwise.
 - Allow rules no longer cover a command that redirects into a file, unless the rule itself contains `>`.
+- Path checks resolve symlinks, including dangling links. Before, a symlink in the project (which a cloned repo can ship) let acceptEdits write outside the project or into `.git/hooks`, let reads outside the project through without asking, and got around deny rules such as `Read(.env*)`.
 
 ## 0.1.0
 
