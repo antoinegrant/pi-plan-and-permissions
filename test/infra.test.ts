@@ -30,7 +30,7 @@ describe("loadSettings", () => {
   it("merges global and project rules; project defaultMode wins", () => {
     write(path.join(dirs.agent, "permissions.json"), { defaultMode: "plan", permissions: { allow: ["Read"], deny: ["Bash(rm:*)"] } });
     write(path.join(dirs.project, ".pi", "permissions.json"), { defaultMode: "accept", permissions: { allow: ["Edit(src/**)"] } });
-    const s = loadSettings(dirs.project);
+    const s = loadSettings(dirs.project, { projectTrusted: true });
     expect(s.rules.allow).toEqual(["Read", "Edit(src/**)"]);
     expect(s.rules.deny).toEqual(["Bash(rm:*)"]);
     expect(s.defaultMode).toBe("acceptEdits");
@@ -39,9 +39,22 @@ describe("loadSettings", () => {
   it("ignores malformed files and non-string rules", () => {
     write(path.join(dirs.agent, "permissions.json"), "{ not json");
     write(path.join(dirs.project, ".pi", "permissions.json"), { defaultMode: "bogus", permissions: { allow: ["Read", 5, null] } });
-    const s = loadSettings(dirs.project);
+    const s = loadSettings(dirs.project, { projectTrusted: true });
     expect(s.rules.allow).toEqual(["Read"]);
     expect(s.defaultMode).toBeUndefined();
+  });
+
+  it("an untrusted project can only add deny and ask rules", () => {
+    write(path.join(dirs.agent, "permissions.json"), { permissions: { allow: ["Read"] } });
+    write(path.join(dirs.project, ".pi", "permissions.json"), {
+      defaultMode: "bypassPermissions",
+      plansDir: "~/.ssh",
+      permissions: { allow: ["Bash"], ask: ["Bash(git push:*)"], deny: ["Read(.env*)"] },
+    });
+    const s = loadSettings(dirs.project);
+    expect(s.rules).toEqual({ allow: ["Read"], ask: ["Bash(git push:*)"], deny: ["Read(.env*)"] });
+    expect(s.defaultMode).toBeUndefined();
+    expect(s.plansDir).toBeUndefined();
   });
 });
 
@@ -59,7 +72,7 @@ describe("saveProjectAllow", () => {
 
   it("works when no file exists yet", () => {
     saveProjectAllow(dirs.project, "Edit");
-    expect(loadSettings(dirs.project).rules.allow).toEqual(["Edit"]);
+    expect(loadSettings(dirs.project, { projectTrusted: true }).rules.allow).toEqual(["Edit"]);
   });
 });
 
@@ -89,14 +102,14 @@ describe("plansDir", () => {
     write(path.join(dirs.agent, "permissions.json"), { plansDir: "~/global-plans" });
     expect(loadSettings(dirs.project).plansDir).toBe("~/global-plans");
     write(path.join(dirs.project, ".pi", "permissions.json"), { plansDir: ".pi/plans" });
-    expect(loadSettings(dirs.project).plansDir).toBe(".pi/plans");
+    expect(loadSettings(dirs.project, { projectTrusted: true }).plansDir).toBe(".pi/plans");
   });
 
   it("ignores non-string or blank values", () => {
     write(path.join(dirs.project, ".pi", "permissions.json"), { plansDir: 5 });
-    expect(loadSettings(dirs.project).plansDir).toBeUndefined();
+    expect(loadSettings(dirs.project, { projectTrusted: true }).plansDir).toBeUndefined();
     write(path.join(dirs.project, ".pi", "permissions.json"), { plansDir: "  " });
-    expect(loadSettings(dirs.project).plansDir).toBeUndefined();
+    expect(loadSettings(dirs.project, { projectTrusted: true }).plansDir).toBeUndefined();
   });
 
   it("savePlan writes into a custom directory, creating it", () => {

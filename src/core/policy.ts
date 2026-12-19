@@ -1,6 +1,6 @@
 import { ASK_TOOL, EXIT_TOOL } from "./constants.ts";
 import type { Mode } from "./modes.ts";
-import { category, isInsideProject, listMatches, targetOf, type Rules, type ToolCall } from "./rules.ts";
+import { category, isInsideProject, isProtectedPath, listMatches, targetOf, type Rules, type ToolCall } from "./rules.ts";
 import { isReadOnlyBash } from "./shell.ts";
 
 export type Decision =
@@ -23,7 +23,8 @@ const deny = (reason: string): Decision => ({ type: "deny", reason });
 
 /**
  * The whole permission model in one pure function.
- * Order: interaction tools -> deny rules -> plan mode -> bypass -> ask rules -> allow rules -> mode defaults -> ask.
+ * Order: interaction tools -> deny rules -> plan mode -> bypass -> ask rules and protected paths ->
+ * allow rules -> mode defaults -> ask.
  */
 export function decide({ call, mode, rules, sessionAllow }: PolicyInput): Decision {
   const { toolName } = call;
@@ -54,7 +55,8 @@ export function decide({ call, mode, rules, sessionAllow }: PolicyInput): Decisi
 
   if (mode === "bypassPermissions") return allow;
 
-  const forceAsk = listMatches(rules.ask, call, "any");
+  // Edits to .git/ or .pi/ (hooks, this extension's own rules) always ask outside bypass.
+  const forceAsk = listMatches(rules.ask, call, "any") || (cat === "Edit" && isProtectedPath(target, call.cwd));
   if (!forceAsk && listMatches([...rules.allow, ...sessionAllow], call, "all")) return allow;
 
   if (!forceAsk) {

@@ -29,7 +29,9 @@ export class ModeController {
 
   /** Called on session start: load rules, then pick the mode from flag > saved session state > settings > default. */
   init(ctx: ExtensionContext): void {
-    const settings = loadSettings(ctx.cwd);
+    // Older Pi versions have no isProjectTrusted(): treat the project as untrusted.
+    const projectTrusted = typeof ctx.isProjectTrusted === "function" && ctx.isProjectTrusted();
+    const settings = loadSettings(ctx.cwd, { projectTrusted });
     this.rules = settings.rules;
     this.plansDir = resolvePlansDir(settings.plansDir, ctx.cwd);
 

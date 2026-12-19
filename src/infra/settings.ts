@@ -20,17 +20,27 @@ export function readJson(file: string): Record<string, any> {
   }
 }
 
-/** Global settings first, then project settings: rule lists are concatenated, the project's defaultMode wins. */
-export function loadSettings(cwd: string): Settings {
+/**
+ * Global settings first, then project settings: rule lists are concatenated, the project's defaultMode wins.
+ * A project file comes with the repository, so unless Pi trusts the project it may only tighten
+ * the rules: its deny and ask lists apply, its allow list, defaultMode and plansDir are ignored.
+ */
+export function loadSettings(cwd: string, opts: { projectTrusted?: boolean } = {}): Settings {
   const rules = emptyRules();
   let defaultMode: Mode | undefined;
   let plansDir: string | undefined;
-  for (const file of [globalPermissionsFile(), projectPermissionsFile(cwd)]) {
+  const files = [
+    { file: globalPermissionsFile(), trusted: true },
+    { file: projectPermissionsFile(cwd), trusted: opts.projectTrusted === true },
+  ];
+  for (const { file, trusted } of files) {
     const json = readJson(file);
     for (const key of ["allow", "ask", "deny"] as const) {
+      if (key === "allow" && !trusted) continue;
       const list = json.permissions?.[key];
       if (Array.isArray(list)) rules[key].push(...list.filter((x: unknown): x is string => typeof x === "string"));
     }
+    if (!trusted) continue;
     defaultMode = parseMode(json.defaultMode) ?? defaultMode;
     if (typeof json.plansDir === "string" && json.plansDir.trim()) plansDir = json.plansDir;
   }

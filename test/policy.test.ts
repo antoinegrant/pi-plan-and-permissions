@@ -35,6 +35,24 @@ describe("acceptEdits mode", () => {
   });
 });
 
+describe("protected paths (.git/, .pi/)", () => {
+  it("edits ask even in acceptEdits mode or with an allow rule", () => {
+    for (const p of [".pi/permissions.json", ".git/hooks/pre-commit", "sub/.git/config", "/home/me/.pi/agent/permissions.json"]) {
+      expect(run(tool("write", { path: p }), "acceptEdits")).toBe("ask");
+      expect(run(tool("edit", { path: p }), "default", { allow: ["Edit"] })).toBe("ask");
+    }
+  });
+  it("reads are unaffected, bypass still allows, deny still wins", () => {
+    expect(run(tool("read", { path: ".git/config" }), "default")).toBe("allow");
+    expect(run(tool("write", { path: ".pi/permissions.json" }), "bypassPermissions")).toBe("allow");
+    expect(run(tool("write", { path: ".pi/permissions.json" }), "acceptEdits", { deny: ["Edit(.pi/**)"] })).toBe("deny");
+  });
+  it("names that only contain .git or .pi are not protected", () => {
+    expect(run(tool("write", { path: ".gitignore" }), "acceptEdits")).toBe("allow");
+    expect(run(tool("write", { path: "src/api.pi.ts" }), "acceptEdits")).toBe("allow");
+  });
+});
+
 describe("plan mode", () => {
   it("allows reads and read-only bash", () => {
     expect(run(tool("read", { path: "a.ts" }), "plan")).toBe("allow");
@@ -63,6 +81,9 @@ describe("bypassPermissions mode", () => {
   });
   it("still honors deny rules", () => {
     expect(run(bash("rm -rf /"), "bypassPermissions", { deny: ["Bash(rm -rf:*)"] })).toBe("deny");
+    expect(run(bash("rm -rf build $(true)"), "bypassPermissions", { deny: ["Bash(rm -rf:*)"] })).toBe("deny");
+    expect(run(bash("echo `rm -rf build`"), "bypassPermissions", { deny: ["Bash(rm -rf:*)"] })).toBe("deny");
+    expect(run(bash("cat <(rm -rf build)"), "bypassPermissions", { deny: ["Bash(rm -rf:*)"] })).toBe("deny");
     expect(run(tool("read", { path: ".env" }), "bypassPermissions", { deny: ["Read(.env*)"] })).toBe("deny");
   });
 });

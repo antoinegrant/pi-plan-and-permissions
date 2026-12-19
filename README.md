@@ -122,11 +122,14 @@ Rules use Claude Code's syntax and are evaluated **deny > ask > allow**:
 Details worth knowing:
 
 - Compound commands (`a && b | c`, `;`, `&`) are split. An **allow** rule applies only if **every** part matches. A **deny** or **ask** rule fires if **any** part matches.
-- Commands containing `$(…)`, backticks or `<(…)` are never auto-allowed.
+- Commands containing `$(…)`, backticks, `<(…)` or `>(…)` are never auto-allowed, and deny/ask rules also check the commands inside them.
+- An allow rule doesn't cover a part that redirects into a file (`git diff > out.patch`) unless the rule itself contains `>`. Harmless redirections like `2>&1` and `2>/dev/null` don't count.
+- Edits to files inside any `.git/` or `.pi/` folder always ask, even in `acceptEdits` or with an allow rule (bypass still allows them; deny still blocks them).
+- A project's `.pi/permissions.json` comes with the repository, so until Pi trusts the project only its `deny` and `ask` rules apply. Its `allow`, `defaultMode` and `plansDir` are ignored.
 - Deny rules are enforced in every mode, including `bypassPermissions` and `plan`.
 - Allow rules never unlock mutations in plan mode.
 
-At a prompt you can allow once, allow for the session, or **always allow in this project** (written to `.pi/permissions.json`).
+At a prompt you can allow once, allow for the session, or **always allow in this project** (written to `.pi/permissions.json`). For files, the saved rule names that exact file (`Edit(/abs/path/to/file)`), not every file.
 
 `/permissions` shows the active mode and rules.
 

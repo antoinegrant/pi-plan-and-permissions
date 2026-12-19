@@ -75,6 +75,23 @@ describe("listMatches", () => {
     expect(listMatches(["Bash(echo:*)"], bash("echo $(rm -rf /)"), "all")).toBe(false);
   });
 
+  it("any-mode (deny/ask) also sees commands inside substitutions", () => {
+    for (const cmd of ["rm -rf build $(true)", "echo `rm -rf build`", "cat <(rm -rf build)", "echo $(echo $(rm -rf build))"]) {
+      expect(listMatches(["Bash(rm -rf:*)"], bash(cmd), "any")).toBe(true);
+    }
+    expect(listMatches(["Bash(rm -rf:*)"], bash("echo $(date)"), "any")).toBe(false);
+  });
+
+  it("allow rules do not cover a redirection into a file", () => {
+    expect(listMatches(["Bash(git diff:*)"], bash("git diff"), "all")).toBe(true);
+    expect(listMatches(["Bash(git diff:*)"], bash("git diff 2>&1 | head"), "all")).toBe(false); // head needs its own rule
+    expect(listMatches(["Bash(git diff:*)", "Bash(head:*)"], bash("git diff 2>/dev/null | head"), "all")).toBe(true);
+    expect(listMatches(["Bash(git diff:*)"], bash("git diff > ~/.zshrc"), "all")).toBe(false);
+    expect(listMatches(["Bash(git diff:*)"], bash("git diff >> out.patch"), "all")).toBe(false);
+    expect(listMatches(["Bash(git diff > out.patch)"], bash("git diff > out.patch"), "all")).toBe(true);
+    expect(listMatches(["Bash"], bash("git diff > out.patch"), "all")).toBe(true);
+  });
+
   it("any-mode (deny/ask) fires if ANY segment matches", () => {
     expect(listMatches(["Bash(rm:*)"], bash("ls && rm -rf x"), "any")).toBe(true);
     expect(listMatches(["Bash(rm:*)"], bash("ls && cat x"), "any")).toBe(false);
@@ -95,10 +112,19 @@ describe("listMatches", () => {
 });
 
 describe("ruleForCall", () => {
+  it("a saved file rule covers only that file, not every file on disk", () => {
+    const rule = ruleForCall(tool("write", { path: "a" }));
+    expect(listMatches([rule], tool("write", { path: "a" }), "all")).toBe(true);
+    expect(listMatches([rule], tool("write", { path: "/home/me/.zshrc" }), "all")).toBe(false);
+    expect(listMatches([rule], tool("write", { path: "/elsewhere/a" }), "all")).toBe(false);
+    const read = ruleForCall(tool("read", { path: "src/b.ts" }));
+    expect(listMatches([read], tool("read", { path: "/home/me/.ssh/id_ed25519" }), "all")).toBe(false);
+  });
+
   it("builds the rule saved by 'always allow'", () => {
     expect(ruleForCall(bash("npm test"))).toBe("Bash(npm test)");
-    expect(ruleForCall(tool("write", { path: "a" }))).toBe("Edit");
-    expect(ruleForCall(tool("read", { path: "a" }))).toBe("Read");
+    expect(ruleForCall(tool("write", { path: "a" }))).toBe("Edit(/work/project/a)");
+    expect(ruleForCall(tool("read", { path: "src/b.ts" }))).toBe("Read(/work/project/src/b.ts)");
     expect(ruleForCall(tool("custom"))).toBe("custom");
   });
 });

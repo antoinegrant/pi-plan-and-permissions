@@ -8,7 +8,7 @@ type Handler = (event: any, ctx: any) => any;
 const BUILTIN = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 
 /** A minimal in-memory stand-in for Pi's ExtensionAPI + ExtensionContext. */
-export function makeFakePi(opts: { cwd?: string; flags?: Record<string, string> } = {}) {
+export function makeFakePi(opts: { cwd?: string; flags?: Record<string, string>; projectTrusted?: boolean } = {}) {
   const handlers = new Map<string, Handler[]>();
   const tools = new Map<string, any>();
   const commands = new Map<string, any>();
@@ -47,6 +47,7 @@ export function makeFakePi(opts: { cwd?: string; flags?: Record<string, string> 
   const ctx: any = {
     cwd: opts.cwd ?? process.cwd(),
     hasUI: true,
+    isProjectTrusted: () => opts.projectTrusted ?? false,
     mode: "rpc", // anything but "tui" => the plan review uses the plain select fallback
     ui,
     sessionManager: { getEntries: () => entries },

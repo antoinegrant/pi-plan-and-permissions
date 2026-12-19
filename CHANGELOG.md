@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Security fixes:
+
+- Deny and ask rules now also match commands inside `$(…)`, backticks, `<(…)` and `>(…)`. Before, `rm -rf build $(true)` escaped a `Bash(rm -rf:*)` deny rule, also in bypass mode.
+- Plan mode: `env` is no longer read-only (`env <cmd>` ran any command). `git branch`, `git tag` and `git remote` are read-only only in their listing forms. `git diff|log|show --output`, `rg --pre`, `find -fprint/-fprintf/-fls` and `tree -o` are no longer treated as read-only.
+- "Always allow" and "don't ask again" for a file save the exact path (`Edit(/abs/path)`) instead of a bare `Edit` or `Read` rule that matched every file on disk.
+- Edits inside `.git/` and `.pi/` always ask, so `acceptEdits` can't rewrite git hooks or this extension's own rules.
+- A project's `.pi/permissions.json` only adds `deny` and `ask` rules unless Pi trusts the project (`ctx.isProjectTrusted()`); its `allow`, `defaultMode` and `plansDir` are ignored otherwise.
+- Allow rules no longer cover a command that redirects into a file, unless the rule itself contains `>`.
+
 ## 0.1.0
 
 - Four permission modes: manual, accept edits, plan, bypass; cycle with `Ctrl+Alt+M` (or `Shift+Tab` once Pi's thinking-level key is remapped), `/mode`, `/plan` or `--permission-mode`.
